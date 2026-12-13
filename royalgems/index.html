@@ -1,1 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Royal Gems</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #1a1208;
+  color: #fff;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px;
+}
+h1 { font-size: 1.7rem; margin: 8px 0; color: #f4d03f; }
+#info { display: flex; gap: 20px; margin-bottom: 10px; font-size: 1rem; }
+#board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+  background: #2c1810;
+  padding: 6px;
+  border-radius: 12px;
+  border: 3px solid #c0392b;
+  max-width: 420px;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.gem {
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.1s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  user-select: none;
+}
+.gem:active { transform: scale(0.9); }
+.gem.selected { outline: 3px solid #fff; transform: scale(1.05); }
+#message { margin-top: 12px; min-height: 1.4rem; text-align: center; font-size: 1.05rem; }
+button {
+  margin-top: 10px;
+  background: #c0392b;
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 1rem;
+}
+</style>
+</head>
+<body>
+<h1>Royal Gems</h1>
+<div id="info">
+  <div>Score: <span id="score">0</span></div>
+  <div>Level: <span id="level">1</span></div>
+  <div>Moves: <span id="moves">20</span></div>
+</div>
+<div id="board"></div>
+<div id="message">Match 3 or more gems!</div>
+<button id="newBtn">New Game</button>
 
+<script>
+const ROWS = 8, COLS = 8;
+const GEMS = ['💎','🔴','🟢','🔵','🟡','🟣','🟠'];
+let grid = [];
+let selected = null;
+let score = 0;
+let level = 1;
+let moves = 20;
+let locked = false;
+
+const boardEl = document.getElementById('board');
+const scoreEl = document.getElementById('score');
+const levelEl = document.getElementById('level');
+const movesEl = document.getElementById('moves');
+const messageEl = document.getElementById('message');
+
+function randomGem() {
+  return GEMS[Math.floor(Math.random() * GEMS.length)];
+}
+
+function initGrid() {
+  grid = [];
+  for (let r = 0; r < ROWS; r++) {
+    grid[r] = [];
+    for (let c = 0; c < COLS; c++) {
+      grid[r][c] = randomGem();
+    }
+  }
+  // Remove initial matches
+  while (findMatches().length) {
+    for (const [r,c] of findMatches()) grid[r][c] = randomGem();
+  }
+}
+
+function render() {
+  boardEl.innerHTML = '';
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const gem = document.createElement('div');
+      gem.className = 'gem';
+      gem.textContent = grid[r][c];
+      gem.style.background = '#3d2817';
+      gem.dataset.r = r;
+      gem.dataset.c = c;
+      gem.onclick = () => onGemClick(r, c, gem);
+      boardEl.appendChild(gem);
+    }
+  }
+}
+
+function onGemClick(r, c, el) {
+  if (locked) return;
+  if (!selected) {
+    selected = { r, c, el };
+    el.classList.add('selected');
+    return;
+  }
+  const dr = Math.abs(selected.r - r);
+  const dc = Math.abs(selected.c - c);
+  if ((dr === 1 && dc === 0) || (dr === 0 && dc === 1)) {
+    // Swap
+    swap(selected.r, selected.c, r, c);
+    selected.el.classList.remove('selected');
+    selected = null;
+    moves--;
+    movesEl.textContent = moves;
+    setTimeout(processMatches, 150);
+  } else {
+    selected.el.classList.remove('selected');
+    selected = { r, c, el };
+    el.classList.add('selected');
+  }
+}
+
+function swap(r1, c1, r2, c2) {
+  [grid[r1][c1], grid[r2][c2]] = [grid[r2][c2], grid[r1][c1]];
+  render();
+}
+
+function findMatches() {
+  const matches = new Set();
+  // Horizontal
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS - 2; c++) {
+      if (grid[r][c] && grid[r][c] === grid[r][c+1] && grid[r][c] === grid[r][c+2]) {
+        matches.add(`${r},${c}`); matches.add(`${r},${c+1}`); matches.add(`${r},${c+2}`);
+        let k = c + 3;
+        while (k < COLS && grid[r][k] === grid[r][c]) { matches.add(`${r},${k}`); k++; }
+      }
+    }
+  }
+  // Vertical
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS - 2; r++) {
+      if (grid[r][c] && grid[r][c] === grid[r+1][c] && grid[r][c] === grid[r+2][c]) {
+        matches.add(`${r},${c}`); matches.add(`${r+1},${c}`); matches.add(`${r+2},${c}`);
+        let k = r + 3;
+        while (k < ROWS && grid[k][c] === grid[r][c]) { matches.add(`${k},${c}`); k++; }
+      }
+    }
+  }
+  return [...matches].map(s => s.split(',').map(Number));
+}
+
+function processMatches() {
+  const matches = findMatches();
+  if (matches.length === 0) {
+    if (moves <= 0) endLevel(false);
+    return;
+  }
+  locked = true;
+  score += matches.length * 10 * level;
+  scoreEl.textContent = score;
+  for (const [r,c] of matches) grid[r][c] = null;
+  render();
+  setTimeout(() => {
+    // Gravity
+    for (let c = 0; c < COLS; c++) {
+      let write = ROWS - 1;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (grid[r][c]) {
+          grid[write][c] = grid[r][c];
+          if (write !== r) grid[r][c] = null;
+          write--;
+        }
+      }
+      for (let r = write; r >= 0; r--) grid[r][c] = randomGem();
+    }
+    render();
+    locked = false;
+    setTimeout(processMatches, 200);
+  }, 250);
+}
+
+function endLevel(won) {
+  if (won || score >= level * 500) {
+    level++;
+    moves = 20 + level * 2;
+    messageEl.textContent = `Level ${level-1} cleared!`;
+    levelEl.textContent = level;
+    movesEl.textContent = moves;
+    setTimeout(initGrid, 800);
+  } else {
+    messageEl.textContent = 'Out of moves! Try again.';
+    setTimeout(() => {
+      score = Math.max(0, score - 100);
+      scoreEl.textContent = score;
+      moves = 20;
+      movesEl.textContent = moves;
+      initGrid();
+      render();
+    }, 1200);
+  }
+}
+
+function newGame() {
+  score = 0;
+  level = 1;
+  moves = 20;
+  scoreEl.textContent = score;
+  levelEl.textContent = level;
+  movesEl.textContent = moves;
+  messageEl.textContent = 'Match 3 or more gems!';
+  initGrid();
+  render();
+}
+
+document.getElementById('newBtn').onclick = newGame;
+newGame();
+</script>
+</body>
+</html>

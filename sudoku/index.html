@@ -1,1 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sudoku</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #111;
+  color: #fff;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px;
+}
+h1 { margin: 10px 0 6px; font-size: 1.8rem; color: #ff6b35; }
+.difficulty {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.difficulty button, #checkBtn, #newBtn {
+  background: #333;
+  color: #fff;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.difficulty button.active { background: #ff6b35; color: #000; font-weight: 600; }
+#board {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 1px;
+  background: #444;
+  border: 3px solid #ff6b35;
+  max-width: 500px;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.cell {
+  background: #1a1a1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+.cell.fixed { color: #aaa; cursor: default; }
+.cell.selected { background: #2a2a2a; outline: 2px solid #ff6b35; }
+.cell.error { color: #ff4444; }
+.cell.correct { color: #4ade80; }
+#controls {
+  margin-top: 16px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#numpad {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+  max-width: 400px;
+  width: 100%;
+}
+#numpad button {
+  background: #222;
+  color: #fff;
+  border: 1px solid #444;
+  padding: 14px 0;
+  font-size: 1.2rem;
+  border-radius: 8px;
+}
+#message {
+  margin-top: 12px;
+  min-height: 1.5rem;
+  font-size: 1.1rem;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+<h1>Sudoku</h1>
+<div class="difficulty">
+  <button data-diff="easy" class="active">Easy</button>
+  <button data-diff="medium">Medium</button>
+  <button data-diff="hard">Hard</button>
+  <button data-diff="extreme">Extreme</button>
+</div>
+<div id="board"></div>
+<div id="controls">
+  <button id="checkBtn">Check</button>
+  <button id="newBtn">New Game</button>
+</div>
+<div id="numpad"></div>
+<div id="message"></div>
 
+<script>
+const boardEl = document.getElementById('board');
+const messageEl = document.getElementById('message');
+let grid = Array(9).fill().map(() => Array(9).fill(0));
+let solution = Array(9).fill().map(() => Array(9).fill(0));
+let selected = null;
+let difficulty = 'easy';
+
+// Simple Sudoku generator + solver
+function isValid(board, row, col, num) {
+  for (let x = 0; x < 9; x++) {
+    if (board[row][x] === num || board[x][col] === num) return false;
+  }
+  const startRow = row - row % 3, startCol = col - col % 3;
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++)
+      if (board[i + startRow][j + startCol] === num) return false;
+  return true;
+}
+
+function solve(board) {
+  for (let row = 0; row < 9; row++) {
+    for (let col = 0; col < 9; col++) {
+      if (board[row][col] === 0) {
+        for (let num = 1; num <= 9; num++) {
+          if (isValid(board, row, col, num)) {
+            board[row][col] = num;
+            if (solve(board)) return true;
+            board[row][col] = 0;
+          }
+        }
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function generatePuzzle(diff) {
+  // Start with a solved board
+  let board = Array(9).fill().map(() => Array(9).fill(0));
+  // Fill diagonal boxes first for speed
+  for (let i = 0; i < 9; i += 3) {
+    const nums = [1,2,3,4,5,6,7,8,9].sort(() => Math.random() - 0.5);
+    let idx = 0;
+    for (let r = 0; r < 3; r++)
+      for (let c = 0; c < 3; c++)
+        board[i+r][i+c] = nums[idx++];
+  }
+  solve(board);
+  solution = board.map(row => [...row]);
+
+  // Remove cells based on difficulty
+  const removeCount = { easy: 35, medium: 45, hard: 52, extreme: 58 }[diff];
+  let removed = 0;
+  while (removed < removeCount) {
+    const r = Math.floor(Math.random() * 9);
+    const c = Math.floor(Math.random() * 9);
+    if (board[r][c] !== 0) {
+      board[r][c] = 0;
+      removed++;
+    }
+  }
+  return board;
+}
+
+function render() {
+  boardEl.innerHTML = '';
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      if (grid[r][c] !== 0) {
+        cell.textContent = grid[r][c];
+        if (solution[r][c] === grid[r][c] && grid[r][c] !== 0) cell.classList.add('fixed');
+      }
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+      cell.onclick = () => selectCell(r, c, cell);
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+function selectCell(r, c, el) {
+  if (el.classList.contains('fixed')) return;
+  document.querySelectorAll('.cell').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selected = { r, c, el };
+}
+
+function setNumber(num) {
+  if (!selected) return;
+  const { r, c, el } = selected;
+  grid[r][c] = num;
+  el.textContent = num || '';
+  el.classList.remove('error', 'correct');
+}
+
+function checkSolution() {
+  let correct = true;
+  document.querySelectorAll('.cell').forEach(cell => {
+    const r = +cell.dataset.r, c = +cell.dataset.c;
+    if (grid[r][c] !== 0 && grid[r][c] !== solution[r][c]) {
+      cell.classList.add('error');
+      correct = false;
+    } else if (grid[r][c] === solution[r][c]) {
+      cell.classList.add('correct');
+    }
+  });
+  if (correct && grid.flat().every(n => n !== 0)) {
+    messageEl.textContent = 'You win! 🐱';
+    playMeow();
+  } else if (!correct) {
+    messageEl.textContent = 'Some numbers are wrong';
+  } else {
+    messageEl.textContent = 'Keep going...';
+  }
+}
+
+function playMeow() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(800, ctx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 0.15);
+  osc.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.3);
+  gain.gain.setValueAtTime(0.3, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.4);
+}
+
+function newGame() {
+  grid = generatePuzzle(difficulty);
+  selected = null;
+  messageEl.textContent = '';
+  render();
+}
+
+// Difficulty buttons
+document.querySelectorAll('.difficulty button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.difficulty button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    difficulty = btn.dataset.diff;
+    newGame();
+  };
+});
+
+// Numpad
+const numpad = document.getElementById('numpad');
+for (let i = 1; i <= 9; i++) {
+  const b = document.createElement('button');
+  b.textContent = i;
+  b.onclick = () => setNumber(i);
+  numpad.appendChild(b);
+}
+const clearBtn = document.createElement('button');
+clearBtn.textContent = '✕';
+clearBtn.onclick = () => setNumber(0);
+numpad.appendChild(clearBtn);
+
+document.getElementById('checkBtn').onclick = checkSolution;
+document.getElementById('newBtn').onclick = newGame;
+
+newGame();
+</script>
+</body>
+</html>

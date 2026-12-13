@@ -52,9 +52,45 @@ button {
   border-radius: 8px;
   font-size: 1rem;
 }
+#startOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.88);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 24px;
+  z-index: 100;
+}
+#startOverlay h2 { font-size: 1.8rem; color: #f4d03f; margin-bottom: 12px; }
+#startOverlay ul { text-align: left; max-width: 340px; margin: 12px 0 20px; line-height: 1.6; }
+#startOverlay li { margin-bottom: 6px; }
+#startBtn {
+  background: #f4d03f;
+  color: #000;
+  font-weight: 700;
+  padding: 14px 36px;
+  font-size: 1.1rem;
+  border-radius: 10px;
+}
 </style>
 </head>
 <body>
+<div id="startOverlay">
+  <h2>Royal Gems</h2>
+  <ul>
+    <li><strong>How to play:</strong> Tap a gem, then tap a neighboring gem to swap them.</li>
+    <li><strong>Match:</strong> Line up 3 or more of the same gem (row or column).</li>
+    <li><strong>Score:</strong> Bigger matches = more points. Points are multiplied by your level.</li>
+    <li><strong>Win a level:</strong> Reach the target score before you run out of moves.</li>
+    <li><strong>Lose a level:</strong> Run out of moves first — the level restarts and you lose a little score.</li>
+    <li>Levels keep going. Try to reach the highest level you can!</li>
+  </ul>
+  <button id="startBtn">Start Game</button>
+</div>
+
 <h1>Royal Gems</h1>
 <div id="info">
   <div>Score: <span id="score">0</span></div>
@@ -233,7 +269,10 @@ function newGame() {
 }
 
 document.getElementById('newBtn').onclick = newGame;
-newGame();
+document.getElementById('startBtn').onclick = () => {
+  document.getElementById('startOverlay').style.display = 'none';
+  newGame();
+};
 </script>
 </body>
 </html>

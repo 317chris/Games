@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>What makes you purrrr</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #0f0f0f url('cat-bg.jpg') center/cover no-repeat fixed;
+  color: #fff;
+  min-height: 100vh;
+  padding: 20px;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.35);
+  z-index: -1;
+}
+.container {
+  max-width: 600px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+h1 {
+  text-align: center;
+  font-size: 2.4rem;
+  margin: 30px 0 8px;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+}
+.subtitle {
+  text-align: center;
+  margin-bottom: 30px;
+  font-size: 1.15rem;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+.game-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.game-card {
+  background: rgba(0,0,0,0.25);
+  backdrop-filter: blur(2px);
+  border-radius: 12px;
+  padding: 20px;
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  transition: transform 0.15s, background 0.15s;
+  border: 1px solid rgba(255,255,255,0.2);
+}
+.game-card:active {
+  transform: scale(0.98);
+  background: rgba(0,0,0,0.4);
+}
+.game-icon.sudoku-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  background: #1a1a1a;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  place-items: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #fff;
+  border: 1px solid #444;
+  flex-shrink: 0;
+}
+.game-info h2 {
+  font-size: 1.3rem;
+  margin-bottom: 4px;
+}
+.game-info p {
+  opacity: 0.8;
+  font-size: 0.95rem;
+}
+.footer {
+  text-align: center;
+  margin-top: 40px;
+  opacity: 0.7;
+  font-size: 0.85rem;
+  text-shadow: 0 1px 3px #000;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>What makes you purrrr</h1>
+  <p class="subtitle">Tap your paw to play</p>
+
+  <div class="game-list">
+    <a href="brickbreaker19/" class="game-card">
+      <div class="game-icon">🚛</div>
+      <div class="game-info">
+        <h2>Brick Breaker19</h2>
+        <p>Classic brick breaker</p>
+      </div>
+    </a>
+
+    <a href="sudoku/" class="game-card">
+      <div class="game-icon sudoku-icon">
+        <span>5</span><span>3</span><span>·</span>
+        <span>6</span><span>·</span><span>8</span>
+        <span>·</span><span>9</span><span>1</span>
+      </div>
+      <div class="game-info">
+        <h2>Sudoku</h2>
+        <p>Easy to Extreme</p>
+      </div>
+    </a>
+  </div>
+
+  <div class="footer">
+    More games coming soon
+  </div>
+</div>
+</body>
+</html>

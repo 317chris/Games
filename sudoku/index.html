@@ -20,7 +20,7 @@ h1 { margin: 10px 0 6px; font-size: 1.8rem; color: #ff6b35; }
 .difficulty {
   display: flex;
   gap: 8px;
-  margin: 10px 0 16px;
+  margin: 10px 0 12px;
   flex-wrap: wrap;
   justify-content: center;
 }
@@ -34,6 +34,39 @@ h1 { margin: 10px 0 6px; font-size: 1.8rem; color: #ff6b35; }
   cursor: pointer;
 }
 .difficulty button.active { background: #ff6b35; color: #000; font-weight: 600; }
+#statusBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 500px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 8px;
+}
+#statusBar .stat {
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+}
+#statusBar .stat-label {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #aaa;
+  margin-bottom: 2px;
+}
+#statusBar .stat-value {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #ff6b35;
+  font-variant-numeric: tabular-nums;
+}
 #board {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
@@ -87,6 +120,11 @@ h1 { margin: 10px 0 6px; font-size: 1.8rem; color: #ff6b35; }
   font-size: 1.1rem;
   text-align: center;
 }
+@media (max-width: 380px) {
+  #statusBar { padding: 8px; }
+  #statusBar .stat-value { font-size: 0.95rem; }
+  .cell { font-size: 1.15rem; }
+}
 </style>
 </head>
 <body>
@@ -96,6 +134,20 @@ h1 { margin: 10px 0 6px; font-size: 1.8rem; color: #ff6b35; }
   <button data-diff="medium">Medium</button>
   <button data-diff="hard">Hard</button>
   <button data-diff="extreme">Extreme</button>
+</div>
+<div id="statusBar" aria-live="polite">
+  <div class="stat">
+    <span class="stat-label">Score</span>
+    <span class="stat-value" id="scoreEl">0</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Time</span>
+    <span class="stat-value" id="timerEl">00:00</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Best</span>
+    <span class="stat-value" id="bestEl">0</span>
+  </div>
 </div>
 <div id="board"></div>
 <div id="controls">
@@ -108,10 +160,104 @@ h1 { margin: 10px 0 6px; font-size: 1.8rem; color: #ff6b35; }
 <script>
 const boardEl = document.getElementById('board');
 const messageEl = document.getElementById('message');
+const scoreEl = document.getElementById('scoreEl');
+const timerEl = document.getElementById('timerEl');
+const bestEl = document.getElementById('bestEl');
+const BEST_SCORE_KEY = 'sudokuBestScore';
+const SCORE_BY_DIFFICULTY = {
+  easy:    { base: 1000, multiplier: 1,   timeBonusMax: 500,  timeBonusFloor: 50  },
+  medium:  { base: 1500, multiplier: 1.5, timeBonusMax: 750,  timeBonusFloor: 75  },
+  hard:    { base: 2000, multiplier: 2,   timeBonusMax: 1000, timeBonusFloor: 100 },
+  extreme: { base: 2500, multiplier: 3,   timeBonusMax: 1500, timeBonusFloor: 150 }
+};
+
 let grid = Array(9).fill().map(() => Array(9).fill(0));
 let solution = Array(9).fill().map(() => Array(9).fill(0));
 let selected = null;
 let difficulty = 'easy';
+let currentScore = 0;
+let bestScore = 0;
+let gameWon = false;
+let lastWinMessage = '';
+let timerId = null;
+let timerStartedAt = 0;
+let elapsedSeconds = 0;
+
+function storageGet(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch (err) {
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+function loadBestScore() {
+  const raw = storageGet(BEST_SCORE_KEY);
+  const parsed = parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function saveBestScore(score) {
+  storageSet(BEST_SCORE_KEY, String(score));
+}
+
+function formatTime(totalSeconds) {
+  const safeSeconds = Math.max(0, totalSeconds | 0);
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
+  return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+}
+
+function updateScoreDisplay() {
+  scoreEl.textContent = String(currentScore);
+  bestEl.textContent = String(bestScore);
+}
+
+function updateTimerDisplay() {
+  timerEl.textContent = formatTime(elapsedSeconds);
+}
+
+function stopTimer() {
+  if (timerId !== null) {
+    clearInterval(timerId);
+    timerId = null;
+  }
+}
+
+function tickTimer() {
+  if (gameWon) {
+    stopTimer();
+    return;
+  }
+  elapsedSeconds = Math.floor((Date.now() - timerStartedAt) / 1000);
+  updateTimerDisplay();
+}
+
+function startTimer() {
+  stopTimer();
+  elapsedSeconds = 0;
+  timerStartedAt = Date.now();
+  updateTimerDisplay();
+  timerId = setInterval(tickTimer, 250);
+}
+
+function calculateScore(diff, seconds) {
+  const config = SCORE_BY_DIFFICULTY[diff] || SCORE_BY_DIFFICULTY.easy;
+  const timeBonus = Math.max(
+    config.timeBonusFloor,
+    config.timeBonusMax - Math.max(0, seconds) * 2
+  );
+  return Math.round((config.base + timeBonus) * config.multiplier);
+}
 
 // Simple Sudoku generator + solver
 function isValid(board, row, col, num) {
@@ -204,6 +350,28 @@ function setNumber(num) {
   el.classList.remove('error', 'correct');
 }
 
+function awardCompletion() {
+  gameWon = true;
+  stopTimer();
+  elapsedSeconds = Math.floor((Date.now() - timerStartedAt) / 1000);
+  updateTimerDisplay();
+
+  const points = calculateScore(difficulty, elapsedSeconds);
+  currentScore = points;
+  let isNewBest = false;
+  if (points > bestScore) {
+    bestScore = points;
+    saveBestScore(bestScore);
+    isNewBest = true;
+  }
+  updateScoreDisplay();
+
+  lastWinMessage = 'You win! 🐱 +' + points + ' points';
+  if (isNewBest) lastWinMessage += ' New best!';
+  messageEl.textContent = lastWinMessage;
+  playMeow();
+}
+
 function checkSolution() {
   let correct = true;
   document.querySelectorAll('.cell').forEach(cell => {
@@ -216,8 +384,11 @@ function checkSolution() {
     }
   });
   if (correct && grid.flat().every(n => n !== 0)) {
-    messageEl.textContent = 'You win! 🐱';
-    playMeow();
+    if (gameWon) {
+      messageEl.textContent = lastWinMessage || 'You win! 🐱';
+      return;
+    }
+    awardCompletion();
   } else if (!correct) {
     messageEl.textContent = 'Some numbers are wrong';
   } else {
@@ -242,11 +413,20 @@ function playMeow() {
 }
 
 function newGame() {
+  stopTimer();
+  gameWon = false;
+  lastWinMessage = '';
+  currentScore = 0;
   grid = generatePuzzle(difficulty);
   selected = null;
   messageEl.textContent = '';
+  updateScoreDisplay();
   render();
+  startTimer();
 }
+
+bestScore = loadBestScore();
+updateScoreDisplay();
 
 // Difficulty buttons
 document.querySelectorAll('.difficulty button').forEach(btn => {
